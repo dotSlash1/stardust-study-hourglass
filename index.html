@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Stardust Study Room — 3D 星尘沙漏 × 极光雪景桌面自习室</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=JetBrains+Mono:wght@300;400;500&family=Noto+Serif+SC:wght@300;400;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #030714;
+      color: #eff6ff;
+      font-family: 'Noto Serif SC', Georgia, serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 顶部极简导航与实时桌钟 */
+    .top-header {
+      position: fixed;
+      top: 18px;
+      left: 22px;
+      right: 22px;
+      z-index: 60;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .clock-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(8, 16, 34, 0.46);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(210, 232, 255, 0.16);
+      box-shadow: 0 8px 26px rgba(0, 4, 16, 0.35);
+    }
+
+    .clock-time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      font-weight: 400;
+      letter-spacing: 0.06em;
+      color: #fff6e2;
+    }
+
+    .clock-date {
+      font-size: 11.5px;
+      color: rgba(208, 228, 252, 0.72);
+      letter-spacing: 0.05em;
+    }
+
+    .top-actions {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(8, 16, 34, 0.48);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(210, 232, 255, 0.18);
+      box-shadow: 0 8px 26px rgba(0, 4, 16, 0.35);
+    }
+
+    .top-btn {
+      appearance: none;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: rgba(228, 240, 255, 0.88);
+      font-family: 'Noto Serif SC', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 0.22s ease, color 0.22s ease;
+      white-space: nowrap;
+    }
+
+    .top-btn:hover {
+      background: rgba(190, 222, 255, 0.14);
+      color: #ffffff;
+    }
+
+    .top-btn.is-active {
+      background: rgba(255, 214, 134, 0.22);
+      color: #ffe9b8;
+      box-shadow: inset 0 0 0 1px rgba(255, 220, 148, 0.36);
+    }
+
+    .top-divider {
+      width: 1px;
+      height: 14px;
+      background: rgba(205, 228, 255, 0.18);
+    }
+
+    /* 左右悬浮磨砂玻璃工作台面板（为中间 3D 星尘沙漏留出宽广视觉主角空间） */
+    .glass-panel {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 50;
+      width: min(296px, 28vw);
+      padding: 20px;
+      border-radius: 24px;
+      background: rgba(8, 16, 34, 0.50);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(214, 234, 255, 0.17);
+      box-shadow: 0 18px 46px rgba(0, 4, 18, 0.48);
+      transition: opacity 0.42s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .panel-left {
+      left: clamp(16px, 2.4vw, 34px);
+    }
+
+    .panel-right {
+      right: clamp(16px, 2.4vw, 34px);
+    }
+
+    body.panels-collapsed .panel-left {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-50%) translateX(-28px);
+    }
+
+    body.panels-collapsed .panel-right {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-50%) translateX(28px);
+    }
+
+    body.ui-hidden .top-header,
+    body.ui-hidden .glass-panel {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    .restore-btn {
+      position: fixed;
+      top: 18px;
+      right: 22px;
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(215, 236, 255, 0.24);
+      background: rgba(8, 16, 34, 0.48);
+      backdrop-filter: blur(12px);
+      color: rgba(235, 245, 255, 0.88);
+      font-family: 'Noto Serif SC', sans-serif;
+      font-size: 12px;
+      cursor: pointer;
+      transition: opacity 0.35s ease;
+    }
+
+    body.ui-hidden .restore-btn {
+      opacity: 0.45;
+      pointer-events: auto;
+    }
+
+    body.ui-hidden .restore-btn:hover {
+      opacity: 1;
+    }
+
+    .panel-eyebrow {
+      font-family: 'Cinzel', 'Noto Serif SC', serif;
+      font-size: 10.5px;
+      letter-spacing: 0.20em;
+      color: rgba(255, 222, 152, 0.82);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 左侧番茄钟数字与模式切换 */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .mode-tab {
+      appearance: none;
+      border: 1px solid rgba(205, 228, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(218, 235, 255, 0.82);
+      padding: 6px 4px;
+      border-radius: 10px;
+      font-family: 'Noto Serif SC', sans-serif;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+
+    .mode-tab:hover {
+      background: rgba(255, 255, 255, 0.10);
+    }
+
+    .mode-tab.is-active {
+      background: rgba(255, 214, 134, 0.20);
+      border-color: rgba(255, 220, 148, 0.48);
+      color: #ffefc8;
+    }
+
+    .timer-display {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(2.4rem, 3.6vw, 3.1rem);
+      font-weight: 300;
+      letter-spacing: 0.06em;
+      text-align: center;
+      color: #fff9eb;
+      text-shadow: 0 0 22px rgba(255, 212, 128, 0.38), 0 0 40px rgba(118, 206, 255, 0.22);
+      margin: 6px 0 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-status {
+      text-align: center;
+      font-size: 11.5px;
+      color: rgba(204, 228, 252, 0.72);
+      letter-spacing: 0.10em;
+      margin-bottom: 14px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #7cd8ff, #ffd882);
+      box-shadow: 0 0 12px rgba(255, 216, 130, 0.65);
+      transition: width 0.25s linear;
+    }
+
+    .timer-controls {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 1px solid rgba(255, 226, 162, 0.46);
+      background: linear-gradient(135deg, rgba(255, 208, 118, 0.30), rgba(118, 204, 255, 0.24));
+      color: #fff8e8;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-family: 'Noto Serif SC', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: all 0.24s ease;
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, rgba(255, 214, 130, 0.44), rgba(132, 216, 255, 0.34));
+      box-shadow: 0 0 20px rgba(255, 212, 132, 0.25);
+    }
+
+    .btn-ghost {
+      appearance: none;
+      border: 1px solid rgba(205, 228, 255, 0.20);
+      background: rgba(255, 255, 255, 0.05);
+      color: #eaf4ff;
+      padding: 10px 10px;
+      border-radius: 12px;
+      font-family: 'Noto Serif SC', sans-serif;
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 220, 152, 0.42);
+    }
+
+    .btn-ghost.is-active {
+      background: rgba(124, 216, 255, 0.20);
+      border-color: rgba(140, 222, 255, 0.55);
+      color: #d6f4ff;
+    }
+
+    .speed-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .speed-btn {
+      flex: 1;
+      padding: 6px 8px;
+      font-size: 11.5px;
+      border-radius: 9px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(210, 232, 255, 0.12);
+    }
+
+    .stat-box {
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      text-align: center;
+    }
+
+    .stat-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      color: #ffe7b2;
+    }
+
+    .stat-lbl {
+      font-size: 10.5px;
+      color: rgba(202, 224, 248, 0.68);
+      margin-top: 2px;
+    }
+
+    /* 右侧白噪音混音台 + 自习清单 */
+    .mixer-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 16px;
+    }
+
+    .sound-row {
+      display: grid;
+      grid-template-columns: auto 1fr 76px;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.038);
+      border: 1px solid rgba(205, 228, 255, 0.09);
+      transition: border-color 0.22s ease, background-color 0.22s ease;
+    }
+
+    .sound-row.is-on {
+      background: rgba(255, 214, 134, 0.10);
+      border-color: rgba(255, 218, 148, 0.34);
+    }
+
+    .sound-toggle {
+      appearance: none;
+      border: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      color: #e8f3ff;
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.2s ease;
+    }
+
+    .sound-row.is-on .sound-toggle {
+      background: rgba(255, 214, 130, 0.35);
+      color: #fff6dc;
+    }
+
+    .sound-name {
+      font-size: 12px;
+      color: rgba(235, 245, 255, 0.90);
+      letter-spacing: 0.04em;
+    }
+
+    .sound-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(215, 236, 255, 0.22);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .sound-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #ffe09a;
+      box-shadow: 0 0 8px rgba(255, 216, 130, 0.75);
+      cursor: pointer;
+    }
+
+    /* 今日自习待办清单 */
+    .todo-section {
+      padding-top: 14px;
+      border-top: 1px solid rgba(210, 232, 255, 0.12);
+    }
+
+    .todo-form {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .todo-input {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(205, 228, 255, 0.18);
+      background: rgba(255, 255, 255, 0.05);
+      color: #ffffff;
+      font-family: 'Noto Serif SC', sans-serif;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .todo-input:focus {
+      border-color: rgba(255, 218, 148, 0.56);
+    }
+
+    .todo-add-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 220, 148, 0.34);
+      background: rgba(255, 214, 130, 0.18);
+      color: #ffefc8;
+      width: 32px;
+      border-radius: 10px;
+      font-size: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .todo-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 148px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .todo-list::-webkit-scrollbar { width: 3px; }
+    .todo-list::-webkit-scrollbar-thumb { background: rgba(205, 228, 255, 0.22); border-radius: 99px; }
+
+    .todo-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.035);
+      font-size: 12px;
+      color: rgba(235, 245, 255, 0.90);
+      cursor: pointer;
+    }
+
+    .todo-item.is-done span {
+      text-decoration: line-through;
+      color: rgba(190, 212, 238, 0.45);
+    }
+
+    .todo-check {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 218, 148, 0.58);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: #ffe8b0;
+      flex-shrink: 0;
+    }
+
+    .todo-item.is-done .todo-check {
+      background: rgba(255, 214, 130, 0.32);
+    }
+
+    .todo-text {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .todo-del {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: rgba(200, 220, 245, 0.42);
+      font-size: 14px;
+      cursor: pointer;
+      padding: 0 3px;
+    }
+
+    .todo-del:hover {
+      color: #ff8a9e;
+    }
+
+    /* 底部居中可编辑自习格言桌签 */
+    .motto-bar {
+      position: fixed;
+      left: 50%;
+      bottom: clamp(14px, 2.6vh, 28px);
+      transform: translateX(-50%);
+      z-index: 45;
+      text-align: center;
+      transition: opacity 0.4s ease;
+    }
+
+    .motto-input {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid transparent;
+      outline: none;
+      text-align: center;
+      width: min(460px, 86vw);
+      font-family: 'Noto Serif SC', Georgia, serif;
+      font-size: clamp(0.88rem, 1.35vw, 1.08rem);
+      letter-spacing: 0.24em;
+      color: rgba(244, 248, 255, 0.88);
+      text-shadow: 0 0 18px rgba(145, 212, 255, 0.42), 0 2px 12px rgba(0, 4, 16, 0.88);
+      padding: 4px 10px;
+      transition: border-color 0.25s ease;
+    }
+
+    .motto-input:hover,
+    .motto-input:focus {
+      border-bottom-color: rgba(255, 220, 148, 0.45);
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      top: 72px;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 100;
+      padding: 7px 18px;
+      border-radius: 999px;
+      background: rgba(12, 22, 46, 0.86);
+      border: 1px solid rgba(255, 222, 152, 0.42);
+      color: #fff3d6;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      white-space: nowrap;
+    }
+
+    .toast.is-shown {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 960px) {
+      .glass-panel {
+        width: 240px;
+        padding: 14px;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .panel-right { display: none; }
+      .panel-left {
+        top: auto;
+        bottom: 62px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(320px, calc(100vw - 24px));
+      }
+      body.panels-collapsed .panel-left {
+        transform: translateX(-50%) translateY(24px);
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container" aria-label="3D 星尘沙漏极光雪景自习室"></div>
+
+  <!-- 顶部实时桌钟与主题/视图切换 -->
+  <header id="top-header" class="top-header">
+    <div class="clock-pill">
+      <span id="live-clock" class="clock-time">20:00</span>
+      <span id="live-date" class="clock-date">冬夜自习室</span>
+    </div>
+    <div class="top-actions" role="toolbar" aria-label="氛围与界面切换">
+      <button id="btn-scene-aurora" class="top-btn is-active" type="button">极光雪夜</button>
+      <button id="btn-scene-hearth" class="top-btn" type="button">壁炉暖冬</button>
+      <button id="btn-scene-cosmos" class="top-btn" type="button">星海深空</button>
+      <span class="top-divider" aria-hidden="true"></span>
+      <button id="btn-panels" class="top-btn" type="button" title="收起或展开左右工作面板">收起面板</button>
+      <button id="btn-clean" class="top-btn" type="button" title="纯净桌面壁纸/录屏模式（按 H 键恢复）">纯净</button>
+    </div>
+  </header>
+
+  <button id="btn-restore" class="restore-btn" type="button">恢复界面</button>
+
+  <!-- 左侧：星尘番茄钟工作台 -->
+  <aside id="panel-left" class="glass-panel panel-left" aria-label="番茄专注计时器">
+    <div class="panel-eyebrow">
+      <span>STARDUST POMODORO</span>
+      <span id="speed-badge">1× 实时</span>
+    </div>
+
+    <div class="mode-tabs" role="tablist">
+      <button class="mode-tab is-active" data-mins="25" data-label="专注心流" type="button">专注 25m</button>
+      <button class="mode-tab" data-mins="50" data-label="深度自习" type="button">深度 50m</button>
+      <button class="mode-tab" data-mins="5" data-label="雪夜小憩" type="button">小憩 5m</button>
+    </div>
+
+    <div id="timer-display" class="timer-display">25:00</div>
+    <div id="timer-status" class="timer-status">流沙静候 · 点击开始进入心流</div>
+
+    <div class="progress-track">
+      <div id="progress-fill" class="progress-fill"></div>
+    </div>
+
+    <div class="timer-controls">
+      <button id="btn-start" class="btn-primary" type="button">开始专注</button>
+      <button id="btn-flip" class="btn-ghost" type="button" title="180° 翻转 3D 沙漏并重置流沙">翻转沙漏</button>
+    </div>
+
+    <div class="speed-row">
+      <button id="btn-demo-speed" class="btn-ghost speed-btn" type="button" title="加速流沙便于演示或录屏查看流沙下泄">流沙演示 (30×)</button>
+      <button id="btn-custom-min" class="btn-ghost speed-btn" type="button" title="自定义专注分钟数">自定义时长</button>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div id="stat-rounds" class="stat-val">0</div>
+        <div class="stat-lbl">今日完成番茄</div>
+      </div>
+      <div class="stat-box">
+        <div id="stat-mins" class="stat-val">0m</div>
+        <div class="stat-lbl">今日累计专注</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 右侧：纯合成白噪音混音台 + 今日自习清单 -->
+  <aside id="panel-right" class="glass-panel panel-right" aria-label="白噪音与今日清单">
+    <div class="panel-eyebrow">
+      <span>AMBIENT MIXER</span>
+      <span id="audio-status">静音</span>
+    </div>
+
+    <div class="mixer-list">
+      <div class="sound-row" data-sound="snow">
+        <button class="sound-toggle" type="button" aria-label="开关冬夜风雪">❄</button>
+        <span class="sound-name">冬夜风雪</span>
+        <input class="sound-slider" type="range" min="0" max="100" value="55" aria-label="冬夜风雪音量" />
+      </div>
+      <div class="sound-row" data-sound="rain">
+        <button class="sound-toggle" type="button" aria-label="开关窗外细雨">🌧</button>
+        <span class="sound-name">窗外细雨</span>
+        <input class="sound-slider" type="range" min="0" max="100" value="50" aria-label="窗外细雨音量" />
+      </div>
+      <div class="sound-row" data-sound="fire">
+        <button class="sound-toggle" type="button" aria-label="开关暖冬壁炉">🔥</button>
+        <span class="sound-name">暖冬壁炉</span>
+        <input class="sound-slider" type="range" min="0" max="100" value="60" aria-label="暖冬壁炉音量" />
+      </div>
+      <div class="sound-row" data-sound="chime">
+        <button class="sound-toggle" type="button" aria-label="开关星光钵音">✦</button>
+        <span class="sound-name">星光钵音</span>
+        <input class="sound-slider" type="range" min="0" max="100" value="45" aria-label="星光钵音音量" />
+      </div>
+    </div>
+
+    <div class="todo-section">
+      <div class="panel-eyebrow" style="margin-bottom: 8px;">
+        <span>STUDY TASKS</span>
+        <span id="todo-count">0/3</span>
+      </div>
+      <form id="todo-form" class="todo-form">
+        <input id="todo-input" class="todo-input" type="text" maxlength="28" placeholder="添加今日专注目标..." />
+        <button class="todo-add-btn" type="submit" title="添加任务">+</button>
+      </form>
+      <ul id="todo-list" class="todo-list"></ul>
+    </div>
+  </aside>
+
+  <!-- 底部居中可编辑自习桌签 -->
+  <div class="motto-bar">
+    <input id="motto-input" class="motto-input" type="text" value="沉心蓄力 · 星光不负赶路人" maxlength="32" aria-label="自习室格言桌签" />
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    /* =========================================================================
+       1. 场景、相机、HDR 后期辉光与三氛围电影布光
+       ========================================================================= */
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const getPixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
+    let pixelRatio = getPixelRatio();
+
+    const camera = new THREE.PerspectiveCamera(39, window.innerWidth / window.innerHeight, 0.1, 160);
+    const setResponsiveCamera = (initial = false) => {
+      const aspect = window.innerWidth / window.innerHeight;
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      if (initial) {
+        const distScale = aspect < 1.15 ? 1.15 / Math.max(aspect, 0.56) : 1.0;
+        camera.position.set(0, 0.95, 15.2 * distScale);
+      }
+    };
+    setResponsiveCamera(true);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      alpha: false
+    });
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const renderTarget = new THREE.WebGLRenderTarget(
+      Math.floor(window.innerWidth * pixelRatio),
+      Math.floor(window.innerHeight * pixelRatio),
+      { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }
+    );
+
+    const composer = new EffectComposer(renderer, renderTarget);
+    composer.setPixelRatio(pixelRatio);
+    composer.setSize(window.innerWidth, window.innerHeight);
+    composer.addPass(new RenderPass(scene, camera));
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.52,
+      0.46,
+      0.58
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, -0.28, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.enablePan = false;
+    controls.minDistance = 8.2;
+    controls.maxDistance = 24;
+    controls.minPolarAngle = 0.30;
+    controls.maxPolarAngle = Math.PI * 0.56;
+
+    const hemiLight = new THREE.HemisphereLight(0xdff2ff, 0x120f1e, 1.45);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff4df, 2.2);
+    keyLight.position.set(7, 11, 10);
+    scene.add(keyLight);
+
+    const rimRightLight = new THREE.DirectionalLight(0x4be6cf, 1.35);
+    rimRightLight.position.set(11, 7, -6);
+    scene.add(rimRightLight);
+
+    const rimLeftLight = new THREE.DirectionalLight(0xbc7aff, 1.05);
+    rimLeftLight.position.set(-11, 8, -5);
+    scene.add(rimLeftLight);
+
+    const sandInnerLight = new THREE.PointLight(0xffcf72, 2.6, 11, 1.4);
+    sandInnerLight.position.set(0, -1.35, 1.4);
+    scene.add(sandInnerLight);
+
+    const sharedUniforms = {
+      uTime: { value: 0 },
+      uProgress: { value: 0.24 }, // 默认开屏呈现上腔饱满漏斗 + 细颈发光金沙柱 + 下腔立体金沙丘的绝美初态
+      uFlowing: { value: 1.0 },
+      uThemeA: { value: 0.0 },    // 0: 极光雪夜, 1: 壁炉暖冬
+      uThemeB: { value: 0.0 },    // 1: 星海深空
+      uPixelRatio: { value: pixelRatio }
+    };
+
+    /* =========================================================================
+       2. 极光/暖冬/星海三氛围全景窗景天穹 + 暗镜星尘自习桌台 + 多层飘雪
+       ========================================================================= */
+    function createWindowSkyBackdrop() {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uThemeA: sharedUniforms.uThemeA,
+          uThemeB: sharedUniforms.uThemeB
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() { vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.0); }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime; uniform float uThemeA; uniform float uThemeB;
+          varying vec2 vUv;
+
+          float hash21(vec2 p) {
+            p = fract(p * vec2(127.1, 311.7));
+            p += dot(p, p + 34.5);
+            return fract(p.x * p.y);
+          }
+          float noise(vec2 p) {
+            vec2 i = floor(p), f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+          }
+          float fbm(vec2 p) {
+            float v = 0.0, a = 0.5;
+            for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + vec2(11.1, 4.7); a *= 0.5; }
+            return v;
+          }
+
+          void main() {
+            vec2 uv = vUv;
+            vec3 skyA = mix(vec3(0.008, 0.022, 0.052), vec3(0.002, 0.005, 0.017), smoothstep(0.22, 0.96, uv.y));
+            vec3 skyH = mix(vec3(0.055, 0.024, 0.022), vec3(0.016, 0.007, 0.012), smoothstep(0.22, 0.96, uv.y));
+            vec3 skyC = mix(vec3(0.014, 0.010, 0.044), vec3(0.002, 0.002, 0.012), smoothstep(0.22, 0.96, uv.y));
+            vec3 col = mix(mix(skyA, skyH, uThemeA), skyC, uThemeB);
+
+            float skyMask = smoothstep(0.26, 0.58, uv.y);
+
+            // 主极光丝绸幕布
+            float w1 = 0.72 + 0.068 * sin((uv.x - 0.5) * 7.8 - uTime * 0.20) + 0.028 * cos(uv.x * 14.0 + uTime * 0.14);
+            float r1 = fbm(vec2(uv.x * 16.0 - uTime * 0.04, uv.y * 2.2));
+            float pil = 0.58 + 0.42 * sin(uv.x * 54.0 + r1 * 6.5 - uTime * 0.32);
+            float f1 = exp(-pow((uv.y - w1) * 10.5, 2.0));
+            float f2 = exp(-pow((uv.y - (w1 + 0.11)) * 7.0, 2.0));
+
+            vec3 aurMainA = vec3(0.028, 0.46, 0.40);
+            vec3 aurTopA  = vec3(0.32, 0.08, 0.40);
+            vec3 aurMainH = vec3(0.54, 0.25, 0.09);
+            vec3 aurTopH  = vec3(0.42, 0.12, 0.18);
+            vec3 aurMainC = vec3(0.14, 0.26, 0.62);
+            vec3 aurTopC  = vec3(0.42, 0.14, 0.58);
+
+            vec3 mCol = mix(mix(aurMainA, aurMainH, uThemeA), aurMainC, uThemeB);
+            vec3 tCol = mix(mix(aurTopA, aurTopH, uThemeA), aurTopC, uThemeB);
+            col += mCol * f1 * (0.45 + 0.75 * r1) * pil * skyMask * 0.85;
+            col += tCol * f2 * (0.42 + 0.70 * r1) * skyMask * 0.78;
+
+            // 中央柔和柔光光环，衬托 3D 水晶沙漏通透轮廓
+            vec2 d = (uv - vec2(0.5, 0.50)) * vec2(1.45, 1.0);
+            float backHalo = exp(-dot(d, d) * 3.8);
+            vec3 haloCol = mix(mix(vec3(0.032, 0.086, 0.15), vec3(0.16, 0.075, 0.03), uThemeA), vec3(0.06, 0.05, 0.16), uThemeB);
+            col += haloCol * backHalo;
+
+            float dither = (hash21(gl_FragCoord.xy) - 0.5) / 255.0;
+            gl_FragColor = vec4(max(col + dither, 0.0), 1.0);
+          }
+        `,
+        depthTest: false, depthWrite: false
+      });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+      m.frustumCulled = false;
+      m.renderOrder = -1000;
+      scene.add(m);
+    }
+
+    function makeSnowflakeTex() {
+      const s = 192, c = document.createElement('canvas');
+      c.width = s; c.height = s;
+      const ctx = c.getContext('2d');
+      ctx.translate(s / 2, s / 2);
+      ctx.strokeStyle = 'rgba(242, 250, 255, 0.94)';
+      ctx.shadowColor = 'rgba(162, 224, 255, 0.85)';
+      ctx.shadowBlur = 7;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        ctx.save();
+        ctx.rotate((i * Math.PI) / 3);
+        ctx.lineWidth = 3.6;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -68); ctx.stroke();
+        ctx.lineWidth = 2.5;
+        for (const [yy, ll] of [[-26, 17], [-48, 20]]) {
+          ctx.beginPath();
+          ctx.moveTo(0, yy); ctx.lineTo(-ll * 0.7, yy - ll * 0.7);
+          ctx.moveTo(0, yy); ctx.lineTo(ll * 0.7, yy - ll * 0.7);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createStudyDeskAndSnowWindow() {
+      // 暗冰星光自习书桌镜面反射台面（y = -3.72，紧承沙漏底座）
+      const deskGeo = new THREE.PlaneGeometry(58, 44);
+      deskGeo.rotateX(-Math.PI / 2);
+      const deskMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: sharedUniforms.uTime, uThemeA: sharedUniforms.uThemeA, uThemeB: sharedUniforms.uThemeB },
+        vertexShader: `varying vec2 vPos; void main() { vPos = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: /* glsl */ `
+          uniform float uTime; uniform float uThemeA; uniform float uThemeB; varying vec2 vPos;
+          void main() {
+            float r = length(vPos);
+            float fade = smoothstep(24.0, 8.0, abs(vPos.y)) * smoothstep(28.0, 10.0, abs(vPos.x));
+            vec3 base = mix(mix(vec3(0.006, 0.014, 0.032), vec3(0.025, 0.012, 0.012), uThemeA), vec3(0.010, 0.008, 0.028), uThemeB);
+
+            // 沙漏底部暖金星沙倒影光池 + 3 圈极细星轨光环
+            float pool = exp(-r * r * 0.085);
+            vec3 glowCol = mix(mix(vec3(0.18, 0.14, 0.06), vec3(0.28, 0.14, 0.05), uThemeA), vec3(0.14, 0.12, 0.26), uThemeB);
+            float ring = exp(-pow((r - 3.1) * 6.0, 2.0)) * 0.12
+                       + exp(-pow((r - 4.4) * 5.2, 2.0)) * 0.07
+                       + exp(-pow((r - 5.9) * 4.4, 2.0)) * 0.035;
+            vec3 ringCol = mix(mix(vec3(0.45, 0.80, 1.0), vec3(1.0, 0.76, 0.40), uThemeA), vec3(0.75, 0.58, 1.0), uThemeB);
+            vec3 col = base + glowCol * pool + ringCol * ring * (0.85 + 0.15 * sin(uTime * 1.4 - r));
+            gl_FragColor = vec4(col, fade * 0.94);
+          }
+        `,
+        transparent: true, depthWrite: false
+      });
+      const desk = new THREE.Mesh(deskGeo, deskMat);
+      desk.position.y = -3.72;
+      desk.renderOrder = -120;
+      scene.add(desk);
+
+      // 桌面星尘光环微粒（1,100 颗）
+      const rc = 1100;
+      const rPos = new Float32Array(rc * 3), rMeta = new Float32Array(rc * 4);
+      const radii = [3.1, 4.4, 5.9];
+      for (let i = 0; i < rc; i++) {
+        const rad = radii[i % 3] + ((Math.random() - 0.5) + (Math.random() - 0.5)) * 0.45;
+        const ang = Math.random() * Math.PI * 2;
+        rPos[i * 3] = Math.cos(ang) * rad;
+        rPos[i * 3 + 1] = -3.68 + Math.random() * 0.05;
+        rPos[i * 3 + 2] = Math.sin(ang) * rad;
+        rMeta[i * 4] = rad;
+        rMeta[i * 4 + 1] = ang;
+        rMeta[i * 4 + 2] = (i % 2 === 0 ? 1 : -0.7) * (0.04 + 0.05 / rad);
+        rMeta[i * 4 + 3] = Math.random() * Math.PI * 2;
+      }
+      const rGeo = new THREE.BufferGeometry();
+      rGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
+      rGeo.setAttribute('aMeta', new THREE.BufferAttribute(rMeta, 4));
+      scene.add(new THREE.Points(rGeo, new THREE.ShaderMaterial({
+        uniforms: { uTime: sharedUniforms.uTime, uPixelRatio: sharedUniforms.uPixelRatio },
+        vertexShader: /* glsl */ `
+          attribute vec4 aMeta; uniform float uTime; uniform float uPixelRatio; varying float vAlpha;
+          void main() {
+            float ang = aMeta.y + uTime * aMeta.z;
+            vec3 p = vec3(cos(ang) * aMeta.x, position.y, sin(ang) * aMeta.x);
+            float tw = 0.40 + 0.60 * sin(uTime * 2.2 + aMeta.w);
+            vAlpha = tw * 0.72;
+            vec4 mv = modelViewMatrix * vec4(p, 1.0);
+            gl_PointSize = clamp((1.5 + 1.6 * tw) * uPixelRatio * (17.0 / max(-mv.z, 1.0)), 1.2, 8.0);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying float vAlpha;
+          void main() {
+            float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+            gl_FragColor = vec4(vec3(0.88, 0.94, 1.0), exp(-r * r * 7.0) * smoothstep(1.0, 0.65, r) * vAlpha);
+          }
+        `,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      })));
+
+      // 窗外 1,100 颗柔光飘雪微粒 + 220 片自转六角晶莹雪花
+      const sCount = 1100;
+      const sPos = new Float32Array(sCount * 3), sMeta = new Float32Array(sCount * 4);
+      for (let i = 0; i < sCount; i++) {
+        sPos[i * 3] = (Math.random() - 0.5) * 34;
+        sPos[i * 3 + 1] = -4 + Math.random() * 16;
+        sPos[i * 3 + 2] = -14 + Math.random() * 21;
+        sMeta[i * 4] = 1.6 + Math.random() * 3.8;
+        sMeta[i * 4 + 1] = Math.random() * Math.PI * 2;
+        sMeta[i * 4 + 2] = 0.020 + Math.random() * 0.032;
+        sMeta[i * 4 + 3] = Math.random() < 0.25 ? 1.0 : 0.0;
+      }
+      const sGeo = new THREE.BufferGeometry();
+      sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+      sGeo.setAttribute('aMeta', new THREE.BufferAttribute(sMeta, 4));
+      scene.add(new THREE.Points(sGeo, new THREE.ShaderMaterial({
+        uniforms: { uTime: sharedUniforms.uTime, uPixelRatio: sharedUniforms.uPixelRatio },
+        vertexShader: /* glsl */ `
+          attribute vec4 aMeta; uniform float uTime; uniform float uPixelRatio; varying vec3 vCol; varying float vAlpha;
+          void main() {
+            float fall = fract((position.y + 4.0) / 16.0 - uTime * aMeta.z);
+            float y = -4.0 + fall * 16.0;
+            float x = position.x + sin(aMeta.y + uTime * 0.45) * 0.85;
+            float z = position.z + cos(aMeta.y + uTime * 0.35) * 0.55;
+            vec4 mv = modelViewMatrix * vec4(x, y, z, 1.0);
+            float dist = max(-mv.z, 1.5);
+            vCol = mix(vec3(0.88, 0.95, 1.0), vec3(1.0, 0.86, 0.58), aMeta.w);
+            vAlpha = smoothstep(0.0, 0.12, fall) * smoothstep(1.0, 0.88, fall) * smoothstep(2.5, 6.5, dist) * 0.70;
+            gl_PointSize = clamp(aMeta.x * uPixelRatio * (17.5 / dist), 1.3, 14.0);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vCol; varying float vAlpha;
+          void main() {
+            float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+            gl_FragColor = vec4(vCol, exp(-r * r * 4.4) * smoothstep(1.0, 0.66, r) * vAlpha);
+          }
+        `,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      })));
+
+      const fCount = 220;
+      const fPos = new Float32Array(fCount * 3), fMeta = new Float32Array(fCount * 4);
+      for (let i = 0; i < fCount; i++) {
+        fPos[i * 3] = (Math.random() - 0.5) * 32;
+        fPos[i * 3 + 1] = -4 + Math.random() * 16;
+        fPos[i * 3 + 2] = -12 + Math.random() * 19;
+        fMeta[i * 4] = 6.5 + Math.random() * 9.5;
+        fMeta[i * 4 + 1] = Math.random() * Math.PI * 2;
+        fMeta[i * 4 + 2] = (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.75);
+        fMeta[i * 4 + 3] = 0.018 + Math.random() * 0.026;
+      }
+      const fGeo = new THREE.BufferGeometry();
+      fGeo.setAttribute('position', new THREE.BufferAttribute(fPos, 3));
+      fGeo.setAttribute('aMeta', new THREE.BufferAttribute(fMeta, 4));
+      scene.add(new THREE.Points(fGeo, new THREE.ShaderMaterial({
+        uniforms: { uMap: { value: makeSnowflakeTex() }, uTime: sharedUniforms.uTime, uPixelRatio: sharedUniforms.uPixelRatio },
+        vertexShader: /* glsl */ `
+          attribute vec4 aMeta; uniform float uTime; uniform float uPixelRatio; varying float vAlpha; varying float vAng;
+          void main() {
+            float fall = fract((position.y + 4.0) / 16.0 - uTime * aMeta.w);
+            float y = -4.0 + fall * 16.0;
+            float x = position.x + sin(aMeta.y + uTime * 0.52) * 1.1;
+            vec4 mv = modelViewMatrix * vec4(x, y, position.z, 1.0);
+            float dist = max(-mv.z, 2.0);
+            vAng = aMeta.y + uTime * aMeta.z;
+            vAlpha = smoothstep(0.0, 0.14, fall) * smoothstep(1.0, 0.86, fall) * smoothstep(2.5, 6.8, dist) * 0.76;
+            gl_PointSize = clamp(aMeta.x * uPixelRatio * (17.5 / dist), 5.0, 34.0);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uMap; varying float vAlpha; varying float vAng;
+          void main() {
+            if (vAlpha <= 0.01) discard;
+            vec2 p = gl_PointCoord - 0.5;
+            float c = cos(vAng), s = sin(vAng);
+            vec2 ruv = mat2(c, -s, s, c) * p + 0.5;
+            if (ruv.x < 0.0 || ruv.x > 1.0 || ruv.y < 0.0 || ruv.y > 1.0) discard;
+            vec4 t = texture2D(uMap, ruv);
+            if (t.a < 0.02) discard;
+            gl_FragColor = vec4(t.rgb * vec3(0.92, 0.97, 1.0), t.a * vAlpha * 0.85);
+          }
+        `,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      })));
+    }
+
+    /* =========================================================================
+       3. 主角：3D 水晶黄铜星尘沙漏（精确玻璃曲面 + 15,000+ 实时动态流沙 + 180° 翻转）
+       ========================================================================= */
+    const BULB_HALF_H = 3.05;
+    function hourglassRadius(absY) {
+      const u = THREE.MathUtils.clamp(absY / BULB_HALF_H, 0, 1);
+      return 0.14 + 1.56 * Math.pow(Math.sin(u * Math.PI * 0.62), 1.35);
+    }
+
+    const hourglassSpinRoot = new THREE.Group(); // 缓慢优雅公转
+    scene.add(hourglassSpinRoot);
+
+    const hourglassFlipGroup = new THREE.Group(); // 180° 翻转枢轴（围绕沙漏几何中心 y=0）
+    hourglassSpinRoot.add(hourglassFlipGroup);
+
+    function createCelestialHourglass() {
+      // (A) 精雕深胡桃木 × 拉丝香槟金上下盖座 + 4 根古典黄铜立柱 + 两条公转天文星环
+      const woodMat = new THREE.MeshStandardMaterial({
+        color: 0x24161a,
+        emissive: 0x0b0507,
+        roughness: 0.30,
+        metalness: 0.28
+      });
+      const brassMat = new THREE.MeshStandardMaterial({
+        color: 0xf2cd7e,
+        emissive: 0x452b06,
+        emissiveIntensity: 0.34,
+        metalness: 0.90,
+        roughness: 0.19
+      });
+
+      const makeCap = (isTop) => {
+        const g = new THREE.Group();
+        const sign = isTop ? 1 : -1;
+        const prof = [
+          new THREE.Vector2(0.01, 0.0),
+          new THREE.Vector2(1.58, 0.0),
+          new THREE.Vector2(1.66, 0.08),
+          new THREE.Vector2(1.88, 0.14),
+          new THREE.Vector2(2.14, 0.22),
+          new THREE.Vector2(2.26, 0.36),
+          new THREE.Vector2(2.20, 0.56),
+          new THREE.Vector2(2.36, 0.64),
+          new THREE.Vector2(2.36, 0.72),
+          new THREE.Vector2(0.01, 0.72)
+        ];
+        const capGeo = new THREE.LatheGeometry(prof, 64);
+        const capMesh = new THREE.Mesh(capGeo, woodMat);
+        if (!isTop) capMesh.scale.y = -1;
+        capMesh.position.y = sign * (BULB_HALF_H - 0.05);
+        g.add(capMesh);
+
+        // 上下 3 道拉丝金环嵌边
+        for (const [rr, tt, yy] of [[1.62, 0.042, 0.04], [2.23, 0.045, 0.38], [2.35, 0.040, 0.68]]) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, tt, 12, 64), brassMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = sign * (BULB_HALF_H - 0.05 + yy);
+          g.add(ring);
+        }
+        return g;
+      };
+      hourglassFlipGroup.add(makeCap(true), makeCap(false));
+
+      // 4 根古典雕花黄铜立柱
+      const pillarH = BULB_HALF_H * 2 + 0.16;
+      const pillarGeo = new THREE.CylinderGeometry(0.058, 0.058, pillarH, 14);
+      const beadGeo = new THREE.SphereGeometry(0.115, 14, 10);
+      const collarGeo = new THREE.TorusGeometry(0.095, 0.025, 8, 16);
+      collarGeo.rotateX(Math.PI / 2);
+
+      for (let i = 0; i < 4; i++) {
+        const ang = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
+        const rP = 2.02;
+        const pGroup = new THREE.Group();
+        pGroup.add(new THREE.Mesh(pillarGeo, brassMat));
+        for (const by of [-2.45, 0.0, 2.45]) {
+          const b = new THREE.Mesh(beadGeo, brassMat);
+          b.position.y = by;
+          b.scale.set(1.0, by === 0 ? 1.35 : 0.85, 1.0);
+          pGroup.add(b);
+          const col = new THREE.Mesh(collarGeo, brassMat);
+          col.position.y = by + (by === 0 ? 0.18 : 0.12);
+          pGroup.add(col);
+        }
+        pGroup.position.set(Math.cos(ang) * rP, 0, Math.sin(ang) * rP);
+        hourglassFlipGroup.add(pGroup);
+      }
+
+      // 两条围绕沙漏腰部轻盈公转的奢华金色天文浑仪星环
+      const astroGroup = new THREE.Group();
+      const ringA = new THREE.Mesh(new THREE.TorusGeometry(2.58, 0.018, 10, 96), brassMat);
+      ringA.rotation.set(Math.PI * 0.42, 0.2, 0.28);
+      const ringB = new THREE.Mesh(new THREE.TorusGeometry(2.86, 0.012, 8, 96), new THREE.MeshStandardMaterial({
+        color: 0xaee6ff, emissive: 0x3ea8e8, emissiveIntensity: 0.65, metalness: 0.8, roughness: 0.15
+      }));
+      ringB.rotation.set(Math.PI * 0.58, -0.35, -0.22);
+      // 星环上点缀 4 颗微小发光星珠
+      const starGemGeo = new THREE.OctahedronGeometry(0.08, 0);
+      const starGemMat = new THREE.MeshStandardMaterial({ color: 0xfff0c2, emissive: 0xffcc66, emissiveIntensity: 1.2, metalness: 0.8, roughness: 0.1 });
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2;
+        const gem = new THREE.Mesh(starGemGeo, starGemMat);
+        gem.position.set(Math.cos(a) * 2.58, Math.sin(a) * 2.58, 0);
+        ringA.add(gem);
+      }
+      astroGroup.add(ringA, ringB);
+      hourglassSpinRoot.add(astroGroup);
+
+      // (B) 23,000+ 颗饱满丰盈的实时物理星尘流沙系统：
+      //     上球泡丰满金沙（11,000 颗）+ 细颈高亮流沙光柱（1,600 颗）+ 下球泡立体金沙丘（11,000 颗）
+      const TOP_N = 11000;
+      const topMeta = new Float32Array(TOP_N * 4); // [rank(0..1), radialFrac, angle, phase]
+      const topDummyPos = new Float32Array(TOP_N * 3);
+      for (let i = 0; i < TOP_N; i++) {
+        const rank = Math.pow(Math.random(), 0.72);
+        const rFrac = Math.pow(Math.random(), 0.48);
+        const ang = Math.random() * Math.PI * 2;
+        topMeta[i * 4] = rank;
+        topMeta[i * 4 + 1] = rFrac;
+        topMeta[i * 4 + 2] = ang;
+        topMeta[i * 4 + 3] = Math.random() * Math.PI * 2;
+      }
+      const topGeo = new THREE.BufferGeometry();
+      topGeo.setAttribute('position', new THREE.BufferAttribute(topDummyPos, 3));
+      topGeo.setAttribute('aMeta', new THREE.BufferAttribute(topMeta, 4));
+      topGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.5, 0), 3.6);
+
+      const topSandMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uProgress: sharedUniforms.uProgress,
+          uFlowing: sharedUniforms.uFlowing,
+          uPixelRatio: sharedUniforms.uPixelRatio
+        },
+        vertexShader: /* glsl */ `
+          attribute vec4 aMeta;
+          uniform float uTime; uniform float uProgress; uniform float uFlowing; uniform float uPixelRatio;
+          varying vec3 vColor; varying float vAlpha;
+
+          float glassR(float absY) {
+            float u = clamp(absY / 3.05, 0.0, 1.0);
+            return 0.14 + 1.56 * pow(sin(u * 1.947787), 1.35);
+          }
+
+          void main() {
+            float remain = clamp(1.0 - uProgress, 0.0, 1.0);
+            if (remain <= 0.002 || aMeta.x < uProgress) {
+              vAlpha = 0.0; vColor = vec3(0.0); gl_PointSize = 0.0; gl_Position = vec4(2.0,2.0,2.0,1.0); return;
+            }
+            float localLevel = (aMeta.x - uProgress) / max(remain, 0.001);
+            float topSurfaceY = 0.14 + pow(remain, 0.58) * 2.44;
+            float baseY = mix(topSurfaceY, 0.07, localLevel);
+            float funnelDepth = (1.0 - aMeta.y) * 0.42 * (1.0 - localLevel) * smoothstep(0.0, 0.18, remain);
+            float y = max(0.06, baseY - funnelDepth);
+
+            float maxR = max(0.04, glassR(y) - 0.08);
+            float r = aMeta.y * maxR;
+            float swirl = aMeta.z + uTime * 0.14 * uFlowing * (1.0 - aMeta.y);
+            vec3 pos = vec3(cos(swirl) * r, y, sin(swirl) * r);
+
+            vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+            vec4 cMv = modelViewMatrix * vec4(0.0, y, 0.0, 1.0);
+            float front = smoothstep(-1.4, 1.4, mv.z - cMv.z);
+            float spark = 0.48 + 0.52 * pow(0.5 + 0.5 * sin(uTime * 3.4 + aMeta.w * 6.0), 3.0);
+
+            vec3 goldCore = mix(vec3(0.84, 0.54, 0.16), vec3(1.0, 0.88, 0.50), aMeta.y * 0.65 + front * 0.35);
+            vec3 diamondAccent = vec3(0.86, 0.96, 1.0);
+            float isDiamond = step(0.86, fract(aMeta.w * 7.13));
+            vColor = mix(goldCore, diamondAccent, isDiamond) * (0.78 + 0.78 * spark) * mix(0.52, 1.18, front);
+            vAlpha = mix(0.76, 0.98, front) * smoothstep(uProgress, uProgress + 0.025, aMeta.x);
+
+            gl_PointSize = clamp((2.3 + 2.4 * spark) * uPixelRatio * (16.5 / max(-mv.z, 1.0)), 1.6, 11.2);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor; varying float vAlpha;
+          void main() {
+            if (vAlpha <= 0.01) discard;
+            float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+            gl_FragColor = vec4(vColor, (exp(-r * r * 4.2) * 0.86 + exp(-r * r * 18.0) * 0.48) * smoothstep(1.0, 0.64, r) * vAlpha);
+          }
+        `,
+        transparent: true, depthWrite: false, blending: THREE.NormalBlending
+      });
+      const topSand = new THREE.Points(topGeo, topSandMat);
+      topSand.renderOrder = 3;
+      hourglassFlipGroup.add(topSand);
+
+      // 中央细颈连续下落星尘光沙束（1,600 颗，已修正 GLSL 保留字为 streamOn！）
+      const STREAM_N = 1600;
+      const stMeta = new Float32Array(STREAM_N * 4);
+      const stDummy = new Float32Array(STREAM_N * 3);
+      for (let i = 0; i < STREAM_N; i++) {
+        stMeta[i * 4] = Math.random();
+        stMeta[i * 4 + 1] = Math.random() * Math.PI * 2;
+        stMeta[i * 4 + 2] = Math.random();
+        stMeta[i * 4 + 3] = 0.68 + Math.random() * 0.72;
+      }
+      const stGeo = new THREE.BufferGeometry();
+      stGeo.setAttribute('position', new THREE.BufferAttribute(stDummy, 3));
+      stGeo.setAttribute('aMeta', new THREE.BufferAttribute(stMeta, 4));
+      stGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -1.2, 0), 3.4);
+
+      const streamSand = new THREE.Points(stGeo, new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uProgress: sharedUniforms.uProgress,
+          uFlowing: sharedUniforms.uFlowing,
+          uPixelRatio: sharedUniforms.uPixelRatio
+        },
+        vertexShader: /* glsl */ `
+          attribute vec4 aMeta;
+          uniform float uTime; uniform float uProgress; uniform float uFlowing; uniform float uPixelRatio;
+          varying vec3 vColor; varying float vAlpha;
+
+          void main() {
+            float streamOn = uFlowing * step(uProgress, 0.996);
+            if (streamOn <= 0.01) {
+              vAlpha = 0.0; vColor = vec3(0.0); gl_PointSize = 0.0; gl_Position = vec4(2.0,2.0,2.0,1.0); return;
+            }
+            float prog = clamp(uProgress, 0.0, 1.0);
+            float duneApexY = -2.96 + pow(prog, 0.52) * 2.28;
+            float p = fract(aMeta.x + uTime * (0.82 * aMeta.w));
+            vec3 pos;
+            if (aMeta.z < 0.76) {
+              float y = mix(0.14, duneApexY, p * p * 0.60 + p * 0.40);
+              float spread = 0.026 + p * 0.036;
+              pos = vec3(cos(aMeta.y + uTime * 4.5) * spread, y, sin(aMeta.y + uTime * 4.5) * spread);
+              vAlpha = smoothstep(0.0, 0.06, p) * smoothstep(1.0, 0.92, p) * 0.98 * streamOn;
+            } else {
+              float bounceR = p * 0.68;
+              float bounceY = duneApexY + sin(p * 3.14159) * 0.28 - p * 0.42;
+              pos = vec3(cos(aMeta.y) * bounceR, bounceY, sin(aMeta.y) * bounceR);
+              vAlpha = sin(p * 3.14159) * 0.90 * streamOn;
+            }
+            vColor = mix(vec3(1.0, 0.86, 0.44), vec3(1.0, 0.98, 0.90), 0.58) * 1.55;
+            vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+            gl_PointSize = clamp((2.2 + 2.0 * (1.0 - p)) * uPixelRatio * (16.5 / max(-mv.z, 1.0)), 1.6, 12.5);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor; varying float vAlpha;
+          void main() {
+            if (vAlpha <= 0.01) discard;
+            float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+            gl_FragColor = vec4(vColor, (exp(-r * r * 14.0) + exp(-r * r * 3.6) * 0.48) * smoothstep(1.0, 0.7, r) * vAlpha);
+          }
+        `,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      }));
+      streamSand.renderOrder = 5;
+      hourglassFlipGroup.add(streamSand);
+
+      // 下球泡动态堆叠星尘金沙丘（11,000 颗全密度映射到当前生长金字塔丘，无论进度 10% 还是 95% 都厚实立体！）
+      const BOT_N = 11000;
+      const botMeta = new Float32Array(BOT_N * 4);
+      const botDummy = new Float32Array(BOT_N * 3);
+      for (let i = 0; i < BOT_N; i++) {
+        botMeta[i * 4] = Math.pow(Math.random(), 0.70); // 沙丘内部垂直层比例 (0=底座, 1=锥面表层)
+        botMeta[i * 4 + 1] = Math.pow(Math.random(), 0.55); // 径向比例 (0=锥顶轴心, 1=外裙边)
+        botMeta[i * 4 + 2] = Math.random() * Math.PI * 2;
+        botMeta[i * 4 + 3] = Math.random() * Math.PI * 2;
+      }
+      const botGeo = new THREE.BufferGeometry();
+      botGeo.setAttribute('position', new THREE.BufferAttribute(botDummy, 3));
+      botGeo.setAttribute('aMeta', new THREE.BufferAttribute(botMeta, 4));
+      botGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -1.5, 0), 3.6);
+
+      const botSand = new THREE.Points(botGeo, new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uProgress: sharedUniforms.uProgress,
+          uPixelRatio: sharedUniforms.uPixelRatio
+        },
+        vertexShader: /* glsl */ `
+          attribute vec4 aMeta;
+          uniform float uTime; uniform float uProgress; uniform float uPixelRatio;
+          varying vec3 vColor; varying float vAlpha;
+
+          float glassR(float absY) {
+            float u = clamp(absY / 3.05, 0.0, 1.0);
+            return 0.14 + 1.56 * pow(sin(u * 1.947787), 1.35);
+          }
+
+          void main() {
+            float prog = clamp(uProgress, 0.0, 1.0);
+            if (prog <= 0.005) {
+              vAlpha = 0.0; vColor = vec3(0.0); gl_PointSize = 0.0; gl_Position = vec4(2.0,2.0,2.0,1.0); return;
+            }
+            float baseFloorY = -3.00;
+            float duneHeight = pow(prog, 0.52) * 2.28;
+            float duneApexY = baseFloorY + 0.04 + duneHeight;
+            // 自然 35° 安息角圆锥丘轮廓
+            float slopeDrop = aMeta.y * duneHeight * 0.94;
+            float ySurface = max(baseFloorY + 0.02, duneApexY - slopeDrop);
+            float y = mix(baseFloorY + 0.02, ySurface, aMeta.x);
+
+            float maxWallR = max(0.08, glassR(abs(y)) - 0.08);
+            float duneRadius = min(maxWallR, 0.42 + pow(prog, 0.42) * 1.28);
+            float r = aMeta.y * duneRadius;
+            vec3 pos = vec3(cos(aMeta.z) * r, y, sin(aMeta.z) * r);
+
+            vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+            vec4 cMv = modelViewMatrix * vec4(0.0, y, 0.0, 1.0);
+            float front = smoothstep(-1.4, 1.4, mv.z - cMv.z);
+            float spark = 0.46 + 0.54 * pow(0.5 + 0.5 * sin(uTime * 3.1 + aMeta.w * 6.0), 3.2);
+
+            vec3 warmSand = mix(vec3(0.80, 0.48, 0.14), vec3(1.0, 0.88, 0.50), aMeta.x * 0.65 + front * 0.35);
+            float isDiamond = step(0.84, fract(aMeta.w * 9.31));
+            vColor = mix(warmSand, vec3(0.86, 0.96, 1.0), isDiamond) * (0.78 + 0.80 * spark) * mix(0.52, 1.18, front);
+            vAlpha = mix(0.76, 0.98, front) * smoothstep(0.0, 0.04, prog);
+
+            gl_PointSize = clamp((2.3 + 2.4 * spark) * uPixelRatio * (16.5 / max(-mv.z, 1.0)), 1.6, 11.4);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor; varying float vAlpha;
+          void main() {
+            if (vAlpha <= 0.01) discard;
+            float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+            gl_FragColor = vec4(vColor, (exp(-r * r * 4.2) * 0.86 + exp(-r * r * 18.0) * 0.48) * smoothstep(1.0, 0.64, r) * vAlpha);
+          }
+        `,
+        transparent: true, depthWrite: false, blending: THREE.NormalBlending
+      }));
+      botSand.renderOrder = 3;
+      hourglassFlipGroup.add(botSand);
+
+      // (C) 高透菲涅尔吹制光学玻璃沙漏球体（LatheGeometry，清晰双侧反光高光 + 冰青/暖金折射边！）
+      const glassPts = [];
+      const segY = 72;
+      for (let i = 0; i <= segY; i++) {
+        const y = -BULB_HALF_H + (i / segY) * (BULB_HALF_H * 2);
+        glassPts.push(new THREE.Vector2(hourglassRadius(Math.abs(y)), y));
+      }
+      const glassGeo = new THREE.LatheGeometry(glassPts, 64);
+      const glassMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: sharedUniforms.uTime, uThemeA: sharedUniforms.uThemeA, uThemeB: sharedUniforms.uThemeB },
+        vertexShader: /* glsl */ `
+          varying vec3 vNormalV; varying vec3 vViewDir; varying vec3 vLocal;
+          void main() {
+            vLocal = position;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vNormalV = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mv.xyz);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime; uniform float uThemeA; uniform float uThemeB;
+          varying vec3 vNormalV; varying vec3 vViewDir; varying vec3 vLocal;
+          void main() {
+            vec3 N = normalize(vNormalV);
+            vec3 V = normalize(vViewDir);
+            float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+            float fresnel = pow(1.0 - ndv, 2.7);
+            float sharpRim = pow(1.0 - ndv, 6.5);
+
+            // 双侧吹制玻璃柔光带高光
+            vec3 H1 = normalize(normalize(vec3(-0.56, 0.58, 0.58)) + V);
+            float spec1 = pow(max(dot(N, H1), 0.0), 72.0) * 0.92;
+            vec3 H2 = normalize(normalize(vec3(0.64, -0.25, 0.50)) + V);
+            float spec2 = pow(max(dot(N, H2), 0.0), 42.0) * 0.36;
+
+            // 细颈处的柔和星光汇聚反射
+            float neckGlow = exp(-vLocal.y * vLocal.y * 5.5) * 0.24;
+
+            vec3 rimIce = vec3(0.56, 0.90, 1.0);
+            vec3 rimWarm = vec3(1.0, 0.82, 0.48);
+            vec3 rimCos = vec3(0.76, 0.62, 1.0);
+            vec3 rimCol = mix(mix(rimIce, rimWarm, uThemeA), rimCos, uThemeB);
+
+            vec3 col = rimCol * (fresnel * 0.85 + sharpRim * 0.65)
+                     + vec3(1.0, 0.94, 0.82) * neckGlow
+                     + vec3(1.0, 0.99, 0.96) * (spec1 + spec2);
+            float alpha = clamp(0.03 + fresnel * 0.46 + sharpRim * 0.40 + spec1 * 0.85 + spec2 * 0.38 + neckGlow * 0.5, 0.0, 0.90);
+            gl_FragColor = vec4(col, alpha);
+          }
+        `,
+        transparent: true, depthWrite: false, side: THREE.FrontSide
+      });
+      const glassMesh = new THREE.Mesh(glassGeo, glassMat);
+      glassMesh.renderOrder = 8;
+      hourglassFlipGroup.add(glassMesh);
+
+      // 围绕沙漏缓慢升腾的梦幻金色流萤星尘（180 颗）
+      const mCount = 180;
+      const mPos = new Float32Array(mCount * 3), mMeta = new Float32Array(mCount * 4);
+      for (let i = 0; i < mCount; i++) {
+        mMeta[i * 4] = 2.3 + Math.random() * 2.2;
+        mMeta[i * 4 + 1] = Math.random() * Math.PI * 2;
+        mMeta[i * 4 + 2] = Math.random();
+        mMeta[i * 4 + 3] = 0.03 + Math.random() * 0.04;
+      }
+      const mGeo = new THREE.BufferGeometry();
+      mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
+      mGeo.setAttribute('aMeta', new THREE.BufferAttribute(mMeta, 4));
+      scene.add(new THREE.Points(mGeo, new THREE.ShaderMaterial({
+        uniforms: { uTime: sharedUniforms.uTime, uPixelRatio: sharedUniforms.uPixelRatio },
+        vertexShader: /* glsl */ `
+          attribute vec4 aMeta; uniform float uTime; uniform float uPixelRatio; varying float vAlpha;
+          void main() {
+            float p = fract(aMeta.z + uTime * aMeta.w);
+            float ang = aMeta.y + uTime * 0.25;
+            float r = aMeta.x + sin(uTime * 0.8 + aMeta.y) * 0.25;
+            vec3 pos = vec3(cos(ang) * r, -3.4 + p * 7.4, sin(ang) * r);
+            float tw = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * 3.8 + aMeta.y * 5.0), 2.0);
+            vAlpha = smoothstep(0.0, 0.16, p) * smoothstep(1.0, 0.72, p) * tw * 0.80;
+            vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+            gl_PointSize = clamp((2.0 + 2.2 * tw) * uPixelRatio * (17.0 / max(-mv.z, 1.0)), 1.4, 12.0);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying float vAlpha;
+          void main() {
+            float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+            gl_FragColor = vec4(vec3(1.0, 0.86, 0.54) * 1.35, (exp(-r * r * 14.0) + exp(-r * r * 3.8) * 0.45) * smoothstep(1.0, 0.7, r) * vAlpha);
+          }
+        `,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      })));
+
+      return { astroGroup, ringA, ringB };
+    }
+
+    /* =========================================================================
+       4. 纯 Web Audio 实时合成四轨白噪音混音引擎（零外部音频文件，绝对不失效！）
+          - snow: 冬夜微风（粉红噪声 + 慢速阵风带通滤波）
+          - rain: 窗外细雨（分层雨幕 + 柔和低通滴答）
+          - fire: 暖冬壁炉（深沉炉火低鸣 + 随机真实木柴噼啪声）
+          - chime: 星光钵音（治愈泛音五度/九度水晶共鸣和弦）
+       ========================================================================= */
+    const ambientAudio = (() => {
+      let ctx = null;
+      const tracks = {};
+
+      const ensureCtx = () => {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      };
+
+      const makeNoiseBuffer = (c, pink = true) => {
+        const len = c.sampleRate * 4;
+        const buf = c.createBuffer(1, len, c.sampleRate);
+        const data = buf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          if (!pink) {
+            data[i] = white * 0.5;
+          } else {
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.06;
+            b6 = white * 0.115926;
+          }
+        }
+        return buf;
+      };
+
+      const buildTrack = (id) => {
+        const c = ensureCtx();
+        const masterGain = c.createGain();
+        masterGain.gain.value = 0;
+        masterGain.connect(c.destination);
+        let extraTimer = null;
+
+        if (id === 'snow') {
+          const src = c.createBufferSource();
+          src.buffer = makeNoiseBuffer(c, true);
+          src.loop = true;
+          const bp = c.createBiquadFilter();
+          bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = 1.6;
+          const lfo = c.createOscillator();
+          const lfoGain = c.createGain();
+          lfo.frequency.value = 0.12; lfoGain.gain.value = 210;
+          lfo.connect(lfoGain); lfoGain.connect(bp.frequency);
+          src.connect(bp); bp.connect(masterGain);
+          src.start(); lfo.start();
+        } else if (id === 'rain') {
+          const src = c.createBufferSource();
+          src.buffer = makeNoiseBuffer(c, false);
+          src.loop = true;
+          const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1850;
+          const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 320;
+          src.connect(hp); hp.connect(lp); lp.connect(masterGain);
+          src.start();
+        } else if (id === 'fire') {
+          const src = c.createBufferSource();
+          src.buffer = makeNoiseBuffer(c, true);
+          src.loop = true;
+          const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+          src.connect(lp); lp.connect(masterGain);
+          src.start();
+          // 柔和随机木柴噼啪声
+          extraTimer = setInterval(() => {
+            if (!tracks.fire?.on) return;
+            if (Math.random() > 0.45) return;
+            const now = c.currentTime;
+            const osc = c.createOscillator();
+            const g = c.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(1400 + Math.random() * 2400, now);
+            osc.frequency.exponentialRampToValueAtTime(180, now + 0.03);
+            g.gain.setValueAtTime(0.08, now);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+            osc.connect(g); g.connect(masterGain);
+            osc.start(now); osc.stop(now + 0.04);
+          }, 260);
+        } else if (id === 'chime') {
+          const notes = [261.63, 329.63, 392.0, 493.88, 587.33, 659.25];
+          const playBowl = () => {
+            if (!tracks.chime?.on) return;
+            const now = c.currentTime;
+            const freq = notes[Math.floor(Math.random() * notes.length)];
+            const osc = c.createOscillator();
+            const g = c.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.exponentialRampToValueAtTime(0.14, now + 0.4);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 4.8);
+            osc.connect(g); g.connect(masterGain);
+            osc.start(now); osc.stop(now + 5.0);
+          };
+          extraTimer = setInterval(playBowl, 3400);
+          setTimeout(playBowl, 120);
+        }
+
+        tracks[id] = { gain: masterGain, on: false, vol: 0.55, timer: extraTimer };
+      };
+
+      const applyVol = (id) => {
+        const t = tracks[id];
+        if (!t || !ctx) return;
+        const target = t.on ? t.vol * 0.45 : 0.0001;
+        t.gain.gain.setTargetAtTime(target, ctx.currentTime, 0.12);
+      };
+
+      const playFinishBell = () => {
+        const c = ensureCtx();
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          const now = c.currentTime + idx * 0.14;
+          const osc = c.createOscillator();
+          const g = c.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 2.0);
+          osc.connect(g); g.connect(c.destination);
+          osc.start(now); osc.stop(now + 2.1);
+        });
+      };
+
+      return {
+        toggle: (id, vol01) => {
+          if (!tracks[id]) buildTrack(id);
+          tracks[id].on = !tracks[id].on;
+          if (typeof vol01 === 'number') tracks[id].vol = vol01;
+          applyVol(id);
+          return tracks[id].on;
+        },
+        setVolume: (id, vol01) => {
+          if (!tracks[id]) return;
+          tracks[id].vol = vol01;
+          applyVol(id);
+        },
+        activeCount: () => Object.values(tracks).filter((t) => t.on).length,
+        playFinishBell
+      };
+    })();
+
+    /* =========================================================================
+       5. 装配场景、番茄钟逻辑、180° 沙漏翻转、白噪音控制与本地持久化待办
+       ========================================================================= */
+    createWindowSkyBackdrop();
+    createStudyDeskAndSnowWindow();
+    const hourglass = createCelestialHourglass();
+
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    const showToast = (msg) => {
+      toastEl.textContent = msg;
+      toastEl.classList.add('is-shown');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('is-shown'), 2600);
+    };
+
+    // 防止面板事件穿透到 3D 画布
+    ['top-header', 'panel-left', 'panel-right', 'btn-restore'].forEach((id) => {
+      const el = document.getElementById(id);
+      ['pointerdown', 'pointerup', 'mousedown', 'touchstart'].forEach((evt) => {
+        el.addEventListener(evt, (e) => e.stopPropagation());
+      });
+    });
+
+    // 实时桌钟更新
+    const liveClockEl = document.getElementById('live-clock');
+    const liveDateEl = document.getElementById('live-date');
+    const updateClock = () => {
+      const now = new Date();
+      liveClockEl.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      liveDateEl.textContent = `${now.getMonth() + 1}月${now.getDate()}日 · ${days[now.getDay()]}`;
+    };
+    updateClock();
+    setInterval(updateClock, 10000);
+
+    // 番茄钟状态与统计持久化
+    const STATS_KEY = 'stardust_study_stats_v1';
+    const todayKey = new Date().toISOString().slice(0, 10);
+    let stats = { date: todayKey, rounds: 0, mins: 0 };
+    try {
+      const saved = JSON.parse(localStorage.getItem(STATS_KEY) || 'null');
+      if (saved && saved.date === todayKey) stats = saved;
+    } catch {}
+    const saveStats = () => { try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch {} };
+
+    const statRoundsEl = document.getElementById('stat-rounds');
+    const statMinsEl = document.getElementById('stat-mins');
+    const renderStats = () => {
+      statRoundsEl.textContent = String(stats.rounds);
+      statMinsEl.textContent = `${stats.mins}m`;
+    };
+    renderStats();
+
+    let totalSeconds = 25 * 60;
+    let remainingSeconds = 25 * 60;
+    let currentLabel = '专注心流';
+    let isRunning = false;
+    let speedMultiplier = 1; // 1 = 实时, 30 = 演示加速
+
+    // 180° 翻转动画状态
+    let flipAnim = 0; // 0 -> 1
+    let flipping = false;
+    let flipDoneReset = false;
+
+    const timerDisplayEl = document.getElementById('timer-display');
+    const timerStatusEl = document.getElementById('timer-status');
+    const progressFillEl = document.getElementById('progress-fill');
+    const btnStart = document.getElementById('btn-start');
+
+    const formatMMSS = (sec) => {
+      const s = Math.max(0, Math.ceil(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    };
+
+    const syncTimerUI = () => {
+      timerDisplayEl.textContent = formatMMSS(remainingSeconds);
+      const prog = THREE.MathUtils.clamp(1 - remainingSeconds / Math.max(totalSeconds, 1), 0, 1);
+      progressFillEl.style.width = `${(prog * 100).toFixed(1)}%`;
+      // 未启动过且在满时长时，保留 0.24 的丰盈金沙丘 + 亮眼流沙束初态美感；运行中则严格 1:1 映射真实倒计时进度
+      if (!isRunning && Math.abs(remainingSeconds - totalSeconds) < 0.01) {
+        sharedUniforms.uProgress.value = 0.24;
+        sharedUniforms.uFlowing.value = 1.0;
+      } else {
+        sharedUniforms.uProgress.value = prog;
+        sharedUniforms.uFlowing.value = isRunning && remainingSeconds > 0 ? 1.0 : 0.0;
+      }
+    };
+    syncTimerUI();
+
+    const triggerHourglassFlip = (autoStart = false) => {
+      flipping = true;
+      flipAnim = 0;
+      flipDoneReset = false;
+      remainingSeconds = totalSeconds;
+      if (autoStart) {
+        isRunning = true;
+        btnStart.textContent = '暂停专注';
+        timerStatusEl.textContent = `${currentLabel}进行中 · 保持沉浸`;
+      } else {
+        isRunning = false;
+        btnStart.textContent = '开始专注';
+        timerStatusEl.textContent = '沙漏已翻转归零 · 随时开启新一轮';
+      }
+      syncTimerUI();
+    };
+
+    btnStart.addEventListener('click', () => {
+      if (remainingSeconds <= 0.1) {
+        triggerHourglassFlip(true);
+        return;
+      }
+      isRunning = !isRunning;
+      btnStart.textContent = isRunning ? '暂停专注' : '继续专注';
+      timerStatusEl.textContent = isRunning ? `${currentLabel}进行中 · 星沙缓缓流淌` : '已暂停 · 流沙暂止';
+      syncTimerUI();
+    });
+
+    document.getElementById('btn-flip').addEventListener('click', () => {
+      triggerHourglassFlip(false);
+      showToast('沙漏已 180° 翻转重置 ⏳');
+    });
+
+    document.querySelectorAll('.mode-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-tab').forEach((b) => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        const mins = Number(btn.dataset.mins) || 25;
+        currentLabel = btn.dataset.label || '专注心流';
+        totalSeconds = mins * 60;
+        triggerHourglassFlip(false);
+        showToast(`已切换至「${currentLabel} ${mins} 分钟」`);
+      });
+    });
+
+    const btnDemoSpeed = document.getElementById('btn-demo-speed');
+    const speedBadge = document.getElementById('speed-badge');
+    btnDemoSpeed.addEventListener('click', () => {
+      speedMultiplier = speedMultiplier === 1 ? 30 : 1;
+      const isDemo = speedMultiplier > 1;
+      btnDemoSpeed.classList.toggle('is-active', isDemo);
+      btnDemoSpeed.textContent = isDemo ? '恢复 1× 实时' : '流沙演示 (30×)';
+      speedBadge.textContent = isDemo ? '30× 演示' : '1× 实时';
+      if (isDemo && !isRunning) {
+        isRunning = true;
+        btnStart.textContent = '暂停专注';
+        timerStatusEl.textContent = '30× 流沙演示中 · 直观感受流沙泄空';
+      }
+      showToast(isDemo ? '已开启 30 倍速流沙演示（方便录屏预览）' : '已恢复 1× 真实倒计时速度');
+    });
+
+    document.getElementById('btn-custom-min').addEventListener('click', () => {
+      const val = prompt('请输入自定义专注时长（1~120 分钟）：', String(Math.round(totalSeconds / 60)));
+      const num = parseInt(val || '', 10);
+      if (!Number.isFinite(num) || num < 1 || num > 120) return;
+      document.querySelectorAll('.mode-tab').forEach((b) => b.classList.remove('is-active'));
+      currentLabel = '自定义专注';
+      totalSeconds = num * 60;
+      triggerHourglassFlip(false);
+      showToast(`已设定自定义时长：${num} 分钟`);
+    });
+
+    // 三氛围主题切换（极光雪夜 / 壁炉暖冬 / 星海深空）
+    let targetThemeA = 0, targetThemeB = 0;
+    const themeBtns = {
+      aurora: document.getElementById('btn-scene-aurora'),
+      hearth: document.getElementById('btn-scene-hearth'),
+      cosmos: document.getElementById('btn-scene-cosmos')
+    };
+    const setTheme = (key) => {
+      Object.entries(themeBtns).forEach(([k, el]) => el.classList.toggle('is-active', k === key));
+      targetThemeA = key === 'hearth' ? 1 : 0;
+      targetThemeB = key === 'cosmos' ? 1 : 0;
+    };
+    themeBtns.aurora.addEventListener('click', () => setTheme('aurora'));
+    themeBtns.hearth.addEventListener('click', () => setTheme('hearth'));
+    themeBtns.cosmos.addEventListener('click', () => setTheme('cosmos'));
+
+    // 收起面板 & 纯净模式
+    const btnPanels = document.getElementById('btn-panels');
+    btnPanels.addEventListener('click', () => {
+      const collapsed = document.body.classList.toggle('panels-collapsed');
+      btnPanels.textContent = collapsed ? '展开面板' : '收起面板';
+    });
+    const setClean = (on) => document.body.classList.toggle('ui-hidden', on);
+    document.getElementById('btn-clean').addEventListener('click', () => setClean(true));
+    document.getElementById('btn-restore').addEventListener('click', () => setClean(false));
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement?.tagName === 'INPUT') return;
+      if (e.key.toLowerCase() === 'h') setClean(!document.body.classList.contains('ui-hidden'));
+    });
+
+    // 白噪音混音台绑定
+    const audioStatusEl = document.getElementById('audio-status');
+    const refreshAudioBadge = () => {
+      const cnt = ambientAudio.activeCount();
+      audioStatusEl.textContent = cnt > 0 ? `${cnt} 轨播放中` : '静音';
+    };
+    document.querySelectorAll('.sound-row').forEach((row) => {
+      const id = row.dataset.sound;
+      const btn = row.querySelector('.sound-toggle');
+      const slider = row.querySelector('.sound-slider');
+      btn.addEventListener('click', () => {
+        const on = ambientAudio.toggle(id, Number(slider.value) / 100);
+        row.classList.toggle('is-on', on);
+        refreshAudioBadge();
+      });
+      slider.addEventListener('input', () => {
+        if (!row.classList.contains('is-on')) {
+          const on = ambientAudio.toggle(id, Number(slider.value) / 100);
+          row.classList.toggle('is-on', on);
+          refreshAudioBadge();
+        } else {
+          ambientAudio.setVolume(id, Number(slider.value) / 100);
+        }
+      });
+    });
+
+    // 今日自习待办清单（localStorage 持久化）
+    const TODO_KEY = 'stardust_study_todos_v1';
+    let todos = [
+      { text: '完成专业课核心笔记复盘', done: false },
+      { text: '整理年终工作总结与大纲', done: false },
+      { text: '背诵 50 个高频英语词汇', done: false }
+    ];
+    try {
+      const saved = JSON.parse(localStorage.getItem(TODO_KEY) || 'null');
+      if (Array.isArray(saved) && saved.length) todos = saved;
+    } catch {}
+    const saveTodos = () => { try { localStorage.setItem(TODO_KEY, JSON.stringify(todos)); } catch {} };
+
+    const todoListEl = document.getElementById('todo-list');
+    const todoCountEl = document.getElementById('todo-count');
+    const renderTodos = () => {
+      todoListEl.innerHTML = '';
+      const doneCnt = todos.filter((t) => t.done).length;
+      todoCountEl.textContent = `${doneCnt}/${todos.length}`;
+      todos.forEach((item, idx) => {
+        const li = document.createElement('li');
+        li.className = `todo-item${item.done ? ' is-done' : ''}`;
+        li.innerHTML = `<span class="todo-check">${item.done ? '✓' : ''}</span><span class="todo-text"></span><button class="todo-del" type="button" title="删除">×</button>`;
+        li.querySelector('.todo-text').textContent = item.text;
+        li.addEventListener('click', (e) => {
+          if (e.target.classList.contains('todo-del')) {
+            todos.splice(idx, 1);
+          } else {
+            todos[idx].done = !todos[idx].done;
+          }
+          saveTodos();
+          renderTodos();
+        });
+        todoListEl.appendChild(li);
+      });
+    };
+    renderTodos();
+
+    const todoInput = document.getElementById('todo-input');
+    document.getElementById('todo-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const txt = todoInput.value.trim();
+      if (!txt) return;
+      todos.unshift({ text: txt, done: false });
+      todoInput.value = '';
+      saveTodos();
+      renderTodos();
+    });
+
+    // 自习格言持久化
+    const mottoInput = document.getElementById('motto-input');
+    try {
+      const savedMotto = localStorage.getItem('stardust_study_motto_v1');
+      if (savedMotto) mottoInput.value = savedMotto;
+    } catch {}
+    mottoInput.addEventListener('input', () => {
+      try { localStorage.setItem('stardust_study_motto_v1', mottoInput.value); } catch {}
+    });
+
+    window.addEventListener('resize', () => {
+      pixelRatio = getPixelRatio();
+      const w = window.innerWidth, h = window.innerHeight;
+      setResponsiveCamera(false);
+      renderer.setPixelRatio(pixelRatio);
+      renderer.setSize(w, h);
+      composer.setPixelRatio(pixelRatio);
+      composer.setSize(w, h);
+      bloomPass.resolution.set(w, h);
+      sharedUniforms.uPixelRatio.value = pixelRatio;
+    });
+
+    /* =========================================================================
+       6. 60fps 主渲染与物理倒计时循环
+       ========================================================================= */
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+      sharedUniforms.uTime.value = elapsed;
+
+      // 三主题灯光平滑插值
+      sharedUniforms.uThemeA.value = THREE.MathUtils.lerp(sharedUniforms.uThemeA.value, targetThemeA, Math.min(1, dt * 3.5));
+      sharedUniforms.uThemeB.value = THREE.MathUtils.lerp(sharedUniforms.uThemeB.value, targetThemeB, Math.min(1, dt * 3.5));
+      const tA = sharedUniforms.uThemeA.value, tB = sharedUniforms.uThemeB.value;
+      rimRightLight.color.setRGB(
+        THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.29, 1.0, tA), 0.45, tB),
+        THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.90, 0.62, tA), 0.56, tB),
+        THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.81, 0.28, tA), 1.0, tB)
+      );
+
+      // 番茄钟倒计时推进
+      if (isRunning && !flipping) {
+        remainingSeconds = Math.max(0, remainingSeconds - dt * speedMultiplier);
+        syncTimerUI();
+        if (remainingSeconds <= 0) {
+          isRunning = false;
+          btnStart.textContent = '翻转再来一轮';
+          timerStatusEl.textContent = '本轮星沙已尽 · 恭喜完成专注 ✨';
+          stats.rounds += 1;
+          stats.mins += Math.round(totalSeconds / 60);
+          saveStats();
+          renderStats();
+          ambientAudio.playFinishBell();
+          showToast(`太棒了！已完成一轮 ${Math.round(totalSeconds / 60)} 分钟专注 ✨`);
+        }
+      }
+
+      // 180° 丝滑物理翻转动画（三次缓动 + 落地微弹回）
+      if (flipping) {
+        flipAnim = Math.min(1, flipAnim + dt * 1.15);
+        const ease = flipAnim < 0.5
+          ? 4 * flipAnim * flipAnim * flipAnim
+          : 1 - Math.pow(-2 * flipAnim + 2, 3) / 2;
+        const overshoot = Math.sin(flipAnim * Math.PI) * 0.08;
+        hourglassFlipGroup.rotation.z = ease * Math.PI;
+        hourglassFlipGroup.position.y = Math.sin(flipAnim * Math.PI) * 0.35;
+        hourglassFlipGroup.scale.setScalar(1.0 + overshoot * 0.25);
+
+        if (flipAnim >= 1) {
+          flipping = false;
+          hourglassFlipGroup.rotation.z = 0; // 对称结构无缝归零，准备下一次干净翻转
+          hourglassFlipGroup.position.y = 0;
+          hourglassFlipGroup.scale.setScalar(1.0);
+        }
+      }
+
+      // 沙漏整体缓慢优雅自转 + 天文星环交错公转
+      hourglassSpinRoot.rotation.y += dt * 0.16;
+      hourglass.ringA.rotation.z += dt * 0.28;
+      hourglass.ringB.rotation.z -= dt * 0.22;
+
+      controls.update();
+      composer.render();
+    }
+
+    animate();
+  </script>
+</body>
+</html>
